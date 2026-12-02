@@ -1,0 +1,36 @@
+rules:
+  - id: dangerous-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval() or exec() can run attacker-controlled code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: os-system-call
+    languages: [python]
+    severity: ERROR
+    message: os.system() can allow command injection if given user input.
+    pattern: os.system(...)
+
+  - id: subprocess-shell-true
+    languages: [python]
+    severity: WARNING
+    message: subprocess with shell=True can allow command injection.
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: unsafe-pickle-load
+    languages: [python]
+    severity: ERROR
+    message: pickle can execute arbitrary code when loading untrusted data.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+
+  - id: weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5 and SHA1 are weak hashes and should not be used for security.
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
