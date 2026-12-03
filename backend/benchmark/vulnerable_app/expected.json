@@ -1,0 +1,9 @@
+[
+  {"file": "app.py", "line": 8, "tool": "semgrep"},
+  {"file": "app.py", "line": 12, "tool": "semgrep"},
+  {"file": "app.py", "line": 16, "tool": "semgrep"},
+  {"file": "app.py", "line": 20, "tool": "semgrep"},
+  {"file": "app.py", "line": 24, "tool": "semgrep"},
+  {"file": "config.py", "line": 1, "tool": "gitleaks"},
+  {"file": "requirements.txt", "line": null, "tool": "osv"}
+]
