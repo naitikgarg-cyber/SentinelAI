@@ -1,8 +1,105 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from datetime import datetime
 
-app = FastAPI(title="SentinelAI")
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import ScanRecord, SessionLocal, init_db, save_scan
+from app.models import Finding
+from app.services.cloner import CloneError
+from app.services.scan_service import scan_repo
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="SentinelAI", lifespan=lifespan)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+class ScanRequest(BaseModel):
+    repo_url: str
+
+
+class ScanSummary(BaseModel):
+    id: int
+    repo_url: str
+    status: str
+    created_at: datetime
+    finding_count: int
+
+
+class ScanDetail(ScanSummary):
+    errors: dict
+    findings: list[Finding]
+
+
+def to_summary(scan: ScanRecord) -> ScanSummary:
+    return ScanSummary(
+        id=scan.id,
+        repo_url=scan.repo_url,
+        status=scan.status,
+        created_at=scan.created_at,
+        finding_count=len(scan.findings),
+    )
+
+
+def to_detail(scan: ScanRecord) -> ScanDetail:
+    findings = [
+        Finding(
+            id=r.finding_id,
+            type=r.type,
+            severity=r.severity,
+            title=r.title,
+            description=r.description,
+            file_path=r.file_path,
+            line_number=r.line_number,
+            tool=r.tool,
+            rule_id=r.rule_id,
+        )
+        for r in scan.findings
+    ]
+    return ScanDetail(
+        **to_summary(scan).model_dump(), errors=scan.errors or {}, findings=findings
+    )
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.post("/scans", response_model=ScanDetail)
+def create_scan(request: ScanRequest, db: Session = Depends(get_db)):
+    url = request.repo_url.strip()
+    try:
+        result = scan_repo(url)
+    except CloneError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return to_detail(save_scan(db, url, result))
+
+
+@app.get("/scans", response_model=list[ScanSummary])
+def list_scans(db: Session = Depends(get_db)):
+    scans = db.scalars(select(ScanRecord).order_by(ScanRecord.id.desc())).all()
+    return [to_summary(s) for s in scans]
+
+
+@app.get("/scans/{scan_id}", response_model=ScanDetail)
+def get_scan(scan_id: int, db: Session = Depends(get_db)):
+    scan = db.get(ScanRecord, scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found.")
+    return to_detail(scan)
