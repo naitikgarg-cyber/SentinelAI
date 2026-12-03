@@ -38,6 +38,8 @@ function App() {
   const [error, setError] = useState("");
   const [scan, setScan] = useState<ScanDetail | null>(null);
   const [history, setHistory] = useState<ScanSummary[]>([]);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Finding | null>(null);
 
   async function loadHistory() {
     try {
@@ -64,6 +66,8 @@ function App() {
       const body = await r.json();
       if (!r.ok) throw new Error(body.detail || "Scan failed.");
       setScan(body);
+      setFilter(null);
+      setSelected(null);
       loadHistory();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Scan failed.");
@@ -78,6 +82,8 @@ function App() {
       const r = await fetch(`${API}/scans/${id}`);
       if (!r.ok) throw new Error("Could not load that scan.");
       setScan(await r.json());
+      setFilter(null);
+      setSelected(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load that scan.");
     }
@@ -87,6 +93,10 @@ function App() {
     severity: s,
     count: scan ? scan.findings.filter((f) => f.severity === s).length : 0,
   }));
+
+  const visible = scan
+    ? scan.findings.filter((f) => !filter || f.severity === filter)
+    : [];
 
   return (
     <div className="page">
@@ -112,13 +122,20 @@ function App() {
         <section>
           <h2>Results for {scan.repo_url}</h2>
           <p className={`risk ${scan.risk_label.toLowerCase()}`}>
-          Risk: {scan.risk_score}/100 ({scan.risk_label})
+            Risk: {scan.risk_score}/100 ({scan.risk_label})
           </p>
           <div className="summary">
             {counts.map((c) => (
-              <div key={c.severity} className={`badge ${c.severity}`}>
+              <button
+                key={c.severity}
+                className={`badge ${c.severity} ${filter === c.severity ? "active" : ""}`}
+                onClick={() => {
+                  setFilter(filter === c.severity ? null : c.severity);
+                  setSelected(null);
+                }}
+              >
                 <strong>{c.count}</strong> {c.severity}
-              </div>
+              </button>
             ))}
           </div>
 
@@ -131,33 +148,56 @@ function App() {
           {scan.findings.length === 0 ? (
             <p className="note">No findings.</p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Severity</th>
-                  <th>Type</th>
-                  <th>Title</th>
-                  <th>Location</th>
-                  <th>Tool</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scan.findings.map((f) => (
-                  <tr key={f.id}>
-                    <td>
-                      <span className={`pill ${f.severity}`}>{f.severity}</span>
-                    </td>
-                    <td>{f.type}</td>
-                    <td title={f.description}>{f.title}</td>
-                    <td>
-                      {f.file_path}
-                      {f.line_number ? `:${f.line_number}` : ""}
-                    </td>
-                    <td>{f.tool}</td>
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Type</th>
+                    <th>Title</th>
+                    <th>Location</th>
+                    <th>Tool</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visible.map((f) => (
+                    <tr
+                      key={f.id}
+                      className={selected?.id === f.id ? "selected" : ""}
+                      onClick={() => setSelected(f)}
+                    >
+                      <td>
+                        <span className={`pill ${f.severity}`}>{f.severity}</span>
+                      </td>
+                      <td>{f.type}</td>
+                      <td>{f.title}</td>
+                      <td>
+                        {f.file_path}
+                        {f.line_number ? `:${f.line_number}` : ""}
+                      </td>
+                      <td>{f.tool}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {visible.length === 0 && (
+                <p className="note">No findings with this severity.</p>
+              )}
+              {selected && (
+                <div className="detail">
+                  <h3>{selected.title}</h3>
+                  <p>{selected.description}</p>
+                  <p>
+                    <strong>Location:</strong> {selected.file_path}
+                    {selected.line_number ? `:${selected.line_number}` : ""}
+                  </p>
+                  <p>
+                    <strong>Tool:</strong> {selected.tool} &nbsp;
+                    <strong>Rule:</strong> {selected.rule_id ?? "n/a"}
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
