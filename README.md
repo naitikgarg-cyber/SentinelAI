@@ -1,5 +1,8 @@
 # SentinelAI
 
+![SentinelAI dashboard](docs/dashboard.png)
+
+
 A security scanning platform that analyzes GitHub repositories for exposed secrets, insecure code patterns and vulnerable dependencies, then scores the risk and explains how to fix each finding.
 
 SentinelAI is an **orchestration layer**: it integrates existing open-source scanners into one pipeline with a unified finding format, deduplication, risk scoring and remediation guidance. It does not claim to be a new vulnerability detector.
