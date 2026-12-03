@@ -1,5 +1,75 @@
+:root {
+  color-scheme: dark;
+  --mx: 50vw;
+  --my: 30vh;
+  --px: 0px;
+  --py: 0px;
+}
+
 body {
   margin: 0;
-  background: #fafafa;
-  color: #222;
+  min-height: 100vh;
+  color: #e8e6f2;
+  background: #0b0b14;
+  overflow-x: hidden;
+}
+
+/* Base grid: slides slowly and shifts with the mouse */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  z-index: -3;
+  background-image:
+    linear-gradient(rgba(139, 92, 246, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: translate(var(--px), var(--py));
+  transition: transform 0.2s ease-out;
+  animation: grid-slide 20s linear infinite;
+  mask-image: radial-gradient(circle at 50% 30%, #000 0%, transparent 75%);
+  -webkit-mask-image: radial-gradient(circle at 50% 30%, #000 0%, transparent 75%);
+}
+
+/* Bright grid lines, revealed only near the cursor */
+html::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(196, 160, 255, 0.55) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 160, 255, 0.55) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: translate(var(--px), var(--py));
+  transition: transform 0.2s ease-out;
+  animation: grid-slide 20s linear infinite;
+  mask-image: radial-gradient(circle 180px at var(--mx) var(--my), #000 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle 180px at var(--mx) var(--my), #000 0%, transparent 100%);
+}
+
+/* Fixed purple glow (no longer follows the cursor) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(139, 92, 246, 0.25), transparent 40%),
+    radial-gradient(circle at 80% 70%, rgba(109, 40, 217, 0.22), transparent 42%);
+}
+
+@keyframes grid-slide {
+  from { background-position: 0 0; }
+  to { background-position: 48px 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, html::before {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
 }

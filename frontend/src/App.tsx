@@ -42,6 +42,31 @@ function App() {
   const [filter, setFilter] = useState<string | null>(null);
   const [selected, setSelected] = useState<Finding | null>(null);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    function onMove(e: MouseEvent) {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        root.style.setProperty("--mx", `${e.clientX}px`);
+        root.style.setProperty("--my", `${e.clientY}px`);
+        root.style.setProperty(
+          "--px",
+          `${(e.clientX / window.innerWidth - 0.5) * 30}px`
+        );
+        root.style.setProperty(
+          "--py",
+          `${(e.clientY / window.innerHeight - 0.5) * 30}px`
+        );
+      });
+    }
+    window.addEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   async function loadHistory() {
     try {
       const r = await fetch(`${API}/scans`);
