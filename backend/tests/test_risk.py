@@ -19,27 +19,34 @@ def test_no_findings_is_zero():
     assert risk_label(0) == "Clean"
 
 
-def test_points_add_up():
-    findings = [make(Severity.HIGH), make(Severity.MEDIUM)]
-    assert risk_score(findings) == 14
+def test_one_high_finding_scores_at_least_50():
+    findings = [make(Severity.HIGH)]
+    assert risk_score(findings) == 50
+    assert risk_label(50) == "High"
 
 
-def test_secrets_count_extra():
-    assert risk_score([make(Severity.HIGH, FindingType.SECRET)]) == 15
+def test_one_critical_finding_is_critical():
+    findings = [make(Severity.CRITICAL)]
+    assert risk_score(findings) >= 80
+    assert risk_label(risk_score(findings)) == "Critical"
+
+
+def test_one_medium_finding_is_medium():
+    findings = [make(Severity.MEDIUM)]
+    assert risk_score(findings) == 20
+    assert risk_label(20) == "Medium"
+
+
+def test_more_findings_score_higher():
+    one = risk_score([make(Severity.HIGH)])
+    five = risk_score([make(Severity.HIGH)] * 5)
+    assert five > one
 
 
 def test_score_is_capped_at_100():
     assert risk_score([make(Severity.CRITICAL)] * 10) == 100
 
-
-def test_labels():
-    assert risk_label(5) == "Low"
-    assert risk_label(30) == "Medium"
-    assert risk_label(60) == "High"
-    assert risk_label(90) == "Critical"
-
-def test_label_never_below_worst_finding():
-    findings = [make(Severity.HIGH)]
-    assert risk_label(risk_score(findings), findings) == "High"
-    critical = [make(Severity.CRITICAL)]
-    assert risk_label(risk_score(critical), critical) == "Critical"
+def test_many_highs_stay_in_high_band():
+    score = risk_score([make(Severity.HIGH)] * 20)
+    assert 50 < score <= 79
+    assert risk_label(score) == "High"

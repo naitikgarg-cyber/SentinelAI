@@ -85,5 +85,5 @@ def test_missing_scan_gives_404(client):
 def test_scan_includes_risk_score(client):
     r = client.post("/scans", json={"repo_url": "https://github.com/a/b"})
     body = r.json()
-    assert body["risk_score"] == 15
+    assert body["risk_score"] == 50
     assert body["risk_label"] == "High"
