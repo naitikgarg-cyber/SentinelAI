@@ -81,3 +81,9 @@ def test_list_scans_shows_history(client):
 
 def test_missing_scan_gives_404(client):
     assert client.get("/scans/999").status_code == 404
+
+def test_scan_includes_risk_score(client):
+    r = client.post("/scans", json={"repo_url": "https://github.com/a/b"})
+    body = r.json()
+    assert body["risk_score"] == 15
+    assert body["risk_label"] == "High"

@@ -37,3 +37,9 @@ def test_labels():
     assert risk_label(30) == "Medium"
     assert risk_label(60) == "High"
     assert risk_label(90) == "Critical"
+
+def test_label_never_below_worst_finding():
+    findings = [make(Severity.HIGH)]
+    assert risk_label(risk_score(findings), findings) == "High"
+    critical = [make(Severity.CRITICAL)]
+    assert risk_label(risk_score(critical), critical) == "Critical"

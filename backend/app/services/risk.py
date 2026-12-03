@@ -10,6 +10,17 @@ SEVERITY_POINTS = {
 
 SECRET_MULTIPLIER = 1.5
 
+LABELS = ["Clean", "Low", "Medium", "High", "Critical"]
+
+# The scan label can never be lower than its worst finding.
+SEVERITY_FLOOR = {
+    Severity.CRITICAL: "Critical",
+    Severity.HIGH: "High",
+    Severity.MEDIUM: "Medium",
+    Severity.LOW: "Low",
+    Severity.INFO: "Clean",
+}
+
 
 def risk_score(findings: list[Finding]) -> int:
     total = 0.0
@@ -21,7 +32,7 @@ def risk_score(findings: list[Finding]) -> int:
     return min(100, round(total))
 
 
-def risk_label(score: int) -> str:
+def score_label(score: int) -> str:
     if score == 0:
         return "Clean"
     if score < 20:
@@ -31,3 +42,12 @@ def risk_label(score: int) -> str:
     if score < 80:
         return "High"
     return "Critical"
+
+
+def risk_label(score: int, findings: list[Finding] | None = None) -> str:
+    label = score_label(score)
+    for f in findings or []:
+        floor = SEVERITY_FLOOR[f.severity]
+        if LABELS.index(floor) > LABELS.index(label):
+            label = floor
+    return label

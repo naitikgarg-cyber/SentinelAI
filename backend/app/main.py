@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.database import ScanRecord, SessionLocal, init_db, save_scan
 from app.models import Finding
 from app.services.cloner import CloneError
+from app.services.risk import risk_label, risk_score
 from app.services.scan_service import scan_repo
 
 
@@ -46,6 +47,8 @@ class ScanSummary(BaseModel):
     status: str
     created_at: datetime
     finding_count: int
+    risk_score: int
+    risk_label: str
 
 
 class ScanDetail(ScanSummary):
@@ -53,31 +56,36 @@ class ScanDetail(ScanSummary):
     findings: list[Finding]
 
 
+def record_to_finding(r) -> Finding:
+    return Finding(
+        id=r.finding_id,
+        type=r.type,
+        severity=r.severity,
+        title=r.title,
+        description=r.description,
+        file_path=r.file_path,
+        line_number=r.line_number,
+        tool=r.tool,
+        rule_id=r.rule_id,
+    )
+
+
 def to_summary(scan: ScanRecord) -> ScanSummary:
+    findings = [record_to_finding(r) for r in scan.findings]
+    score = risk_score(findings)
     return ScanSummary(
         id=scan.id,
         repo_url=scan.repo_url,
         status=scan.status,
         created_at=scan.created_at,
         finding_count=len(scan.findings),
+        risk_score=score,
+        risk_label=risk_label(score, findings),
     )
 
 
 def to_detail(scan: ScanRecord) -> ScanDetail:
-    findings = [
-        Finding(
-            id=r.finding_id,
-            type=r.type,
-            severity=r.severity,
-            title=r.title,
-            description=r.description,
-            file_path=r.file_path,
-            line_number=r.line_number,
-            tool=r.tool,
-            rule_id=r.rule_id,
-        )
-        for r in scan.findings
-    ]
+    findings = [record_to_finding(r) for r in scan.findings]
     return ScanDetail(
         **to_summary(scan).model_dump(), errors=scan.errors or {}, findings=findings
     )

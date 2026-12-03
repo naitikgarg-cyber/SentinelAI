@@ -21,6 +21,8 @@ type ScanSummary = {
   status: string;
   created_at: string;
   finding_count: number;
+  risk_score: number;
+  risk_label: string;
 };
 
 type ScanDetail = ScanSummary & {
@@ -109,6 +111,9 @@ function App() {
       {scan && (
         <section>
           <h2>Results for {scan.repo_url}</h2>
+          <p className={`risk ${scan.risk_label.toLowerCase()}`}>
+          Risk: {scan.risk_score}/100 ({scan.risk_label})
+          </p>
           <div className="summary">
             {counts.map((c) => (
               <div key={c.severity} className={`badge ${c.severity}`}>
@@ -168,7 +173,10 @@ function App() {
                 <button className="link" onClick={() => openScan(h.id)}>
                   #{h.id} {h.repo_url}
                 </button>
-                <span> — {h.finding_count} findings</span>
+                <span>
+                  {" "}
+                  — {h.finding_count} findings, risk {h.risk_score} ({h.risk_label})
+                </span>
               </li>
             ))}
           </ul>

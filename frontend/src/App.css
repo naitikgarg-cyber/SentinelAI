@@ -24,3 +24,9 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
 .history { list-style: none; padding: 0; }
 .history li { padding: 4px 0; }
 .link { background: none; border: none; color: #1976d2; cursor: pointer; font-size: 16px; padding: 0; }
+.risk { font-size: 20px; font-weight: 700; margin: 8px 0; }
+.risk.clean { color: #2e7d32; }
+.risk.low { color: #1976d2; }
+.risk.medium { color: #ef6c00; }
+.risk.high { color: #d32f2f; }
+.risk.critical { color: #7b0000; }
