@@ -1,122 +1,181 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const API = "http://127.0.0.1:8000";
+
+type Finding = {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  description: string;
+  file_path: string;
+  line_number: number | null;
+  tool: string;
+  rule_id: string | null;
+};
+
+type ScanSummary = {
+  id: number;
+  repo_url: string;
+  status: string;
+  created_at: string;
+  finding_count: number;
+};
+
+type ScanDetail = ScanSummary & {
+  errors: Record<string, string>;
+  findings: Finding[];
+};
+
+const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [scan, setScan] = useState<ScanDetail | null>(null);
+  const [history, setHistory] = useState<ScanSummary[]>([]);
+
+  async function loadHistory() {
+    try {
+      const r = await fetch(`${API}/scans`);
+      if (r.ok) setHistory(await r.json());
+    } catch {
+      setError("Cannot reach the backend. Is it running on port 8000?");
+    }
+  }
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  async function runScan() {
+    setError("");
+    setLoading(true);
+    try {
+      const r = await fetch(`${API}/scans`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo_url: url }),
+      });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.detail || "Scan failed.");
+      setScan(body);
+      loadHistory();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Scan failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openScan(id: number) {
+    setError("");
+    try {
+      const r = await fetch(`${API}/scans/${id}`);
+      if (!r.ok) throw new Error("Could not load that scan.");
+      setScan(await r.json());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load that scan.");
+    }
+  }
+
+  const counts = SEVERITIES.map((s) => ({
+    severity: s,
+    count: scan ? scan.findings.filter((f) => f.severity === s).length : 0,
+  }));
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="page">
+      <h1>SentinelAI</h1>
+      <p className="subtitle">Scan a GitHub repository for security problems.</p>
+
+      <div className="scan-form">
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://github.com/owner/repo"
+          disabled={loading}
+        />
+        <button onClick={runScan} disabled={loading || !url.trim()}>
+          {loading ? "Scanning..." : "Scan"}
         </button>
-      </section>
+      </div>
 
-      <div className="ticks"></div>
+      {loading && <p className="note">Scanning can take a minute. Please wait.</p>}
+      {error && <p className="error">{error}</p>}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
+      {scan && (
+        <section>
+          <h2>Results for {scan.repo_url}</h2>
+          <div className="summary">
+            {counts.map((c) => (
+              <div key={c.severity} className={`badge ${c.severity}`}>
+                <strong>{c.count}</strong> {c.severity}
+              </div>
+            ))}
+          </div>
+
+          {Object.entries(scan.errors).map(([tool, msg]) => (
+            <p key={tool} className="error">
+              {tool} could not run: {msg}
+            </p>
+          ))}
+
+          {scan.findings.length === 0 ? (
+            <p className="note">No findings.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Severity</th>
+                  <th>Type</th>
+                  <th>Title</th>
+                  <th>Location</th>
+                  <th>Tool</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scan.findings.map((f) => (
+                  <tr key={f.id}>
+                    <td>
+                      <span className={`pill ${f.severity}`}>{f.severity}</span>
+                    </td>
+                    <td>{f.type}</td>
+                    <td title={f.description}>{f.title}</td>
+                    <td>
+                      {f.file_path}
+                      {f.line_number ? `:${f.line_number}` : ""}
+                    </td>
+                    <td>{f.tool}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      <section>
+        <h2>Scan history</h2>
+        {history.length === 0 ? (
+          <p className="note">No scans yet.</p>
+        ) : (
+          <ul className="history">
+            {history.map((h) => (
+              <li key={h.id}>
+                <button className="link" onClick={() => openScan(h.id)}>
+                  #{h.id} {h.repo_url}
+                </button>
+                <span> — {h.finding_count} findings</span>
+              </li>
+            ))}
           </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
+        )}
       </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </div>
+  );
 }
 
-export default App
+export default App;
