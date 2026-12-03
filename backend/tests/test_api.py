@@ -87,3 +87,10 @@ def test_scan_includes_risk_score(client):
     body = r.json()
     assert body["risk_score"] == 50
     assert body["risk_label"] == "High"
+
+def test_findings_include_guidance(client):
+    r = client.post("/scans", json={"repo_url": "https://github.com/a/b"})
+    guidance = r.json()["findings"][0]["guidance"]
+    assert guidance["fix"]
+    assert guidance["meaning"]
+    assert guidance["attack"]

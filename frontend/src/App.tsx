@@ -13,6 +13,7 @@ type Finding = {
   line_number: number | null;
   tool: string;
   rule_id: string | null;
+  guidance?: { meaning: string; attack: string; fix: string };
 };
 
 type ScanSummary = {
@@ -195,6 +196,20 @@ function App() {
                     <strong>Tool:</strong> {selected.tool} &nbsp;
                     <strong>Rule:</strong> {selected.rule_id ?? "n/a"}
                   </p>
+                  {selected.guidance && (
+                    <>
+                      <p>
+                        <strong>What it means:</strong> {selected.guidance.meaning}
+                      </p>
+                      <p>
+                        <strong>How an attacker could abuse it:</strong>{" "}
+                        {selected.guidance.attack}
+                      </p>
+                      <p>
+                        <strong>How to fix it:</strong> {selected.guidance.fix}
+                      </p>
+                    </>
+                  )}
                 </div>
               )}
             </>

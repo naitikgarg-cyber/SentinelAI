@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.database import ScanRecord, SessionLocal, init_db, save_scan
 from app.models import Finding
 from app.services.cloner import CloneError
+from app.services.remediation import Guidance, guidance_for
 from app.services.risk import risk_label, risk_score
 from app.services.scan_service import scan_repo
 
@@ -21,6 +22,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="SentinelAI", lifespan=lifespan)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -51,9 +53,13 @@ class ScanSummary(BaseModel):
     risk_label: str
 
 
+class FindingWithGuidance(Finding):
+    guidance: Guidance
+
+
 class ScanDetail(ScanSummary):
     errors: dict
-    findings: list[Finding]
+    findings: list[FindingWithGuidance]
 
 
 def record_to_finding(r) -> Finding:
@@ -78,14 +84,19 @@ def to_summary(scan: ScanRecord) -> ScanSummary:
         repo_url=scan.repo_url,
         status=scan.status,
         created_at=scan.created_at,
-        finding_count=len(scan.findings),
+        finding_count=len(findings),
         risk_score=score,
         risk_label=risk_label(score, findings),
     )
 
 
 def to_detail(scan: ScanRecord) -> ScanDetail:
-    findings = [record_to_finding(r) for r in scan.findings]
+    findings = []
+    for r in scan.findings:
+        f = record_to_finding(r)
+        findings.append(
+            FindingWithGuidance(**f.model_dump(), guidance=guidance_for(f))
+        )
     return ScanDetail(
         **to_summary(scan).model_dump(), errors=scan.errors or {}, findings=findings
     )
