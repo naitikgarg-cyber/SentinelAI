@@ -36,9 +36,9 @@ def parse_semgrep_report(data: dict, root: Path) -> list[Finding]:
     for item in data.get("results", []):
         file_path = item.get("path", "")
         try:
-            file_path = str(Path(file_path).relative_to(root))
+            file_path = Path(file_path).relative_to(root).as_posix()
         except ValueError:
-            pass
+            file_path = Path(file_path).as_posix()
         extra = item.get("extra", {})
         rule_id = item.get("check_id", "unknown")
         line = item.get("start", {}).get("line")

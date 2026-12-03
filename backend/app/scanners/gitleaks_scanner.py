@@ -18,13 +18,14 @@ def parse_gitleaks_report(items: list[dict], root: Path) -> list[Finding]:
     for item in items:
         file_path = item.get("File", "")
         try:
-            file_path = str(Path(file_path).relative_to(root))
+            file_path = Path(file_path).relative_to(root).as_posix()
         except ValueError:
-            pass
+            file_path = Path(file_path).as_posix()
         rule_id = item.get("RuleID", "unknown")
+        line = item.get("StartLine")
         findings.append(
             Finding(
-                id=item.get("Fingerprint") or f"gitleaks-{len(findings)}",
+                id=f"gitleaks-{rule_id}-{file_path}-{line}",
                 type=FindingType.SECRET,
                 severity=Severity.HIGH,
                 title=f"Exposed secret: {rule_id}",
@@ -32,7 +33,7 @@ def parse_gitleaks_report(items: list[dict], root: Path) -> list[Finding]:
                     "Description", "A possible hardcoded secret was found."
                 ),
                 file_path=file_path,
-                line_number=item.get("StartLine"),
+                line_number=line,
                 tool="gitleaks",
                 rule_id=rule_id,
             )
